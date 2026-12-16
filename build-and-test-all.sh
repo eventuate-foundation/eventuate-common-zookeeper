@@ -2,17 +2,19 @@
 
 # Builds the eventuate-zookeeper image with the tag that EventuateZookeeperContainer uses, the project version,
 # and then runs the tests, including LeadershipTest and EventuateZookeeperContainerTest, against it.
-# In CircleCI, set-multi-arch-image-env-vars.sh sets ZOOKEEPER_MULTI_ARCH_IMAGE to the image that the
-# build-multi-arch-image-zookeeper job pushed, and that image is tested instead of a local build.
+# With --multi-arch, it tests the multi-arch image that the build-multi-arch-image-zookeeper job pushed instead of a local build.
+# Usage: build-and-test-all.sh [--multi-arch]
 
 VERSION=$(sed -n 's/^version=//p' gradle.properties)
 IMAGE=eventuateio/eventuate-zookeeper:$VERSION
 
-if [ -n "$ZOOKEEPER_MULTI_ARCH_IMAGE" ] ; then
-  docker pull $ZOOKEEPER_MULTI_ARCH_IMAGE
-  docker tag $ZOOKEEPER_MULTI_ARCH_IMAGE $IMAGE
+if [ "$1" = "--multi-arch" ] ; then
+  # shellcheck disable=SC1091
+  . ./set-multi-arch-image-env-vars.sh
+  docker pull "$ZOOKEEPER_MULTI_ARCH_IMAGE"
+  docker tag "$ZOOKEEPER_MULTI_ARCH_IMAGE" "$IMAGE"
 else
-  docker build -t $IMAGE zookeeper
+  docker build -t "$IMAGE" zookeeper
 fi
 
 ./gradlew build

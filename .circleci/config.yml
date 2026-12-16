@@ -44,18 +44,28 @@ workflows:
   version: 2.1
   build-test-and-deploy:
     jobs:
+      - eventuate-gradle-build-and-test/build-and-test:
+          name: build-and-test-intel
+          machine_image: ubuntu-2404:2024.11.1
+          project_name: eventuate-common-zookeeper
+          gradle_cache_command: ./gradlew testClasses
+          script: ./build-and-test-all.sh
       - native-image/build:
           name: build-native-image-zookeeper-intel
           script: ./build-docker-image-native.sh $ZOOKEEPER_MULTI_ARCH_IMAGE zookeeper/Dockerfile zookeeper
           resource_class: medium
           context:
             - publish
+          requires:
+            - build-and-test-intel
       - native-image/build:
           name: build-native-image-zookeeper-arm
           script: ./build-docker-image-native.sh $ZOOKEEPER_MULTI_ARCH_IMAGE zookeeper/Dockerfile zookeeper
           resource_class: arm.medium
           context:
             - publish
+          requires:
+            - build-and-test-intel
       - native-image/merge:
           name: build-multi-arch-image-zookeeper
           script: ./merge-docker-image-multi-arch.sh $ZOOKEEPER_MULTI_ARCH_IMAGE
@@ -69,9 +79,7 @@ workflows:
           machine_image: ubuntu-2404:2024.11.1
           project_name: eventuate-common-zookeeper
           gradle_cache_command: ./gradlew testClasses
-          script: |
-            . ./set-multi-arch-image-env-vars.sh
-            ./build-and-test-all.sh
+          script: ./build-and-test-all.sh --multi-arch
           requires:
             - build-multi-arch-image-zookeeper
       - eventuate-gradle-build-and-test/build-and-test:
@@ -79,9 +87,7 @@ workflows:
           machine_image: ubuntu-2404:2024.11.1
           project_name: eventuate-common-zookeeper
           gradle_cache_command: ./gradlew testClasses
-          script: |
-            . ./set-multi-arch-image-env-vars.sh
-            ./build-and-test-all.sh
+          script: ./build-and-test-all.sh --multi-arch
           resource_class: arm.medium
           requires:
             - build-multi-arch-image-zookeeper
@@ -95,9 +101,7 @@ workflows:
           requires:
             - test-zookeeper-multi-arch-intel
             - test-zookeeper-multi-arch-arm
-          script: |
-            . ./set-multi-arch-image-env-vars.sh
-            ./deploy-artifacts.sh
+          script: ./deploy-artifacts.sh
       - eventuate-gradle-build-and-test/build-and-test:
           name: deploy-multi-arch
           machine_image: ubuntu-2404:2024.11.1
@@ -108,6 +112,4 @@ workflows:
           requires:
             - test-zookeeper-multi-arch-intel
             - test-zookeeper-multi-arch-arm
-          script: |
-            . ./set-multi-arch-image-env-vars.sh
-            ./deploy-multi-arch.sh
+          script: ./deploy-multi-arch.sh
